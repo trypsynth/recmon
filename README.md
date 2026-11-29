@@ -27,17 +27,13 @@ Reload your configuration for your new changes to take effect. Mac OS will warn 
 To use each feature, simply press ctrl+shift+the number next to it.
 
 1. Speak average CPU load, and how its distributed.
-2. Speak RAM usage (not working yet, see todo).
+2. Speak RAM usage. macOS doesn't expose the exact figure Activity Monitor shows, so this counts used memory as everything the system can't instantly reclaim, which tracks Activity Monitor to within about 1GB. It also speaks swap usage.
 3. Speak storage information about all connected drives.
 4. Speak OS version.
 5. Speak system uptime.
 6. Speak battery percentage, state, and time remaining.
 7. Speak information about your default input/output devices, their volume, and in the case of your input device, if its muted or not.
 8. Speak the text that's currently on your clipboard/pasteboard (if any).
-
-## Todo
-
-* Add RAM usage. I couldn't find a reliable way to obtain RAM usage like Activity Monitor does, because the Mac had to be a special snowflake and introduce app memory and document no way to obtain it other than activity monitor. The outline for RAM usage is there, and the hotkey is bound, it just doesn't do anything yet.
 
 ## Contributing
 

@@ -57,7 +57,24 @@ async function cpuUsage() {
 	speak(`Average CPU load ${round(100 - idle)}%. User: ${round(user)}%. System: ${round(system)}%`)
 }
 
-function ramUsage() {}
+// Activity Monitor's figure uses private APIs, so count used memory as everything the system can't instantly reclaim. This tracks it to within about 1GB.
+async function ramUsage() {
+	const [vmStat, sysctl] = await Promise.all([
+		hs.task.runAsync("/usr/bin/vm_stat", []),
+		hs.task.runAsync("/usr/sbin/sysctl", ["-n", "hw.memsize", "vm.swapusage"])
+	])
+	const pageSize = Number(vmStat.stdout.match(/page size of (\d+) bytes/)[1])
+	const pages = name => Number(vmStat.stdout.match(new RegExp(`${name}:\\s+(\\d+)`))[1])
+	const [memSize, swapUsage] = sysctl.stdout.split("\n")
+	const total = Number(memSize)
+	const reclaimable = (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * pageSize
+	const used = total - reclaimable
+	let res = `Physical: ${bytesToHuman(used)} of ${bytesToHuman(total)} used (${percent(used, total)}%). `
+	const megabytes = name => Number(swapUsage.match(new RegExp(`${name} = ([\\d.]+)M`))?.[1] ?? 0) * 1024 * 1024
+	const swapUsed = megabytes("used")
+	res += swapUsed > 0 ? `Swap: ${bytesToHuman(swapUsed)} of ${bytesToHuman(megabytes("total"))} used.` : "Swap: 0 bytes used."
+	speak(res)
+}
 
 function diskUsage() {
 	const descriptions = Object.values(hs.fs.volumes()).map(volume => {
