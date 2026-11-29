@@ -28,7 +28,7 @@ To use each feature, simply press ctrl+shift+the number next to it.
 
 1. Speak average CPU load, and how its distributed.
 2. Speak RAM usage. macOS doesn't expose the exact figure Activity Monitor shows, so this counts used memory as everything the system can't instantly reclaim, which tracks Activity Monitor to within about 1GB. It also speaks swap usage.
-3. Speak storage information about all connected drives.
+3. Speak storage information about all connected drives. Mounted disk images, like DMGs, are skipped.
 4. Speak the macOS version: its name, version number and build, e.g. "macOS Golden Gate, 27.0.1, build 26A434". The name comes from a table in the spoon, as macOS doesn't store it anywhere readable; add new releases there.
 5. Speak system uptime.
 6. Speak battery percentage, state, and time remaining.
@@ -36,6 +36,18 @@ To use each feature, simply press ctrl+shift+the number next to it.
 8. Speak your default input device, its volume, and whether it's muted.
 9. Speak the text that's currently on your clipboard/pasteboard (if any).
 0. Speak the five processes using the most CPU, with their percentages. This takes about a second, as it samples CPU use fresh, like Activity Monitor does. Percentages can go over 100%, since a process can use more than one core. An app with several processes can appear more than once: Safari, for example, runs separate "Safari Web Content" processes for different web pages, so two busy pages show as two entries.
+
+## Configuration
+
+| Setting | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `decimalPlaces` | number | `2` | How many decimal places percentages and sizes are rounded to. |
+
+Set it with the `config` option:
+
+```js
+hs.spoons.use("recmon", { source: "trypsynth/recmon", hotkeys: "default", config: { decimalPlaces: 0 } })
+```
 
 ## Contributing
 

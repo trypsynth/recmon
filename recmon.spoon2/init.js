@@ -24,7 +24,8 @@ const actions = [
 ]
 let topProcessesRunning = false
 
-module.exports = {
+const recmon = module.exports = {
+	decimalPlaces: 2,
 	bindings: Object.fromEntries(actions.map(([name, , pressed, message]) => [name, { pressed, message }])),
 	defaultHotkeys: Object.fromEntries(actions.map(([name, key]) => [name, [["ctrl", "shift"], key]]))
 }
@@ -38,7 +39,7 @@ function speak(text) {
 	hs.task.runAsync("/usr/bin/say", [text])
 }
 
-function round(num, places = 2) {
+function round(num, places = recmon.decimalPlaces) {
 	const mult = 10 ** places
 	return Math.round(num * mult) / mult
 }
@@ -90,8 +91,16 @@ async function ramUsage() {
 	speak(res)
 }
 
-function diskUsage() {
-	const descriptions = Object.values(hs.fs.volumes()).map(volume => {
+async function diskImageMountPoints() {
+	const { stdout } = await hs.task.runAsync("/usr/bin/hdiutil", ["info", "-plist"])
+	const images = hs.plist.fromString(stdout)?.images ?? []
+	return new Set(images.flatMap(image => image["system-entities"].map(entity => entity["mount-point"]).filter(Boolean)))
+}
+
+async function diskUsage() {
+	const diskImages = await diskImageMountPoints()
+	const drives = Object.entries(hs.fs.volumes()).filter(([mountPoint]) => !diskImages.has(mountPoint)).map(([, volume]) => volume)
+	const descriptions = drives.map(volume => {
 		const used = volume.totalCapacity - volume.availableCapacity
 		return `${volume.name}: ${bytesToHuman(used)} of ${bytesToHuman(volume.totalCapacity)} used (${percent(used, volume.totalCapacity)}%). `
 	})
