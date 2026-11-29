@@ -3,6 +3,7 @@ const topProcessCount = 5
 const secondsPerMinute = 60
 const minutesPerHour = 60
 const hoursPerDay = 24
+const listFormat = new Intl.ListFormat("en-US", { type: "conjunction" })
 const macOSNames = { 11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe", 27: "Golden Gate" }
 const friendlyProcessNames = {
 	"com.apple.WebKit.WebContent": "Web page content",
@@ -119,7 +120,7 @@ async function uptime() {
 	const hours = Math.floor(totalMinutes / minutesPerHour) % hoursPerDay
 	const minutes = totalMinutes % minutesPerHour
 	const parts = [[days, "day"], [hours, "hour"], [minutes, "minute"]].filter(([count]) => count > 0).map(([count, unit]) => plural(count, unit))
-	speak(parts.length ? parts.join(", ") : "less than a minute")
+	speak(`Up for ${parts.length ? listFormat.format(parts) : "less than a minute"}.`)
 }
 
 function battery() {
