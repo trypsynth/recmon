@@ -95,14 +95,16 @@ async function uptime() {
 
 function battery() {
 	const info = hs.power.batteryInfo()
-	if (info?.source === "ac") {
-		const remaining = info.timeToFullCharge ? `${minutesToHours(info.timeToFullCharge)} until full.` : "Calculating time remaining until full."
+	if (info?.source === "ac" && !info.isCharging) {
+		speak(`${Math.floor(info.percentage)}%, Plugged in, not charging.`)
+	} else if (info?.source === "ac") {
+		const remaining = info.timeToFullCharge ? `${minutesToHours(info.timeToFullCharge)} until full.` : "Calculating time until full."
 		speak(`${Math.floor(info.percentage)}%, Charging. ${remaining}`)
 	} else if (info?.source === "battery") {
 		const remaining = info.timeRemaining ? `${minutesToHours(info.timeRemaining)} until empty.` : "Calculating time until empty."
 		speak(`${Math.floor(info.percentage)}%, Not charging. ${remaining}`)
 	} else {
-		speak("Unable to obtain battery percentage.")
+		speak("Unable to obtain battery information.")
 	}
 }
 
