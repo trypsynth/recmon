@@ -31,7 +31,7 @@ To use each feature, simply press ctrl+shift+the number next to it.
 3. Speak storage information about all connected drives. Mounted disk images, like DMGs, are skipped.
 4. Speak the macOS version: its name, version number and build, e.g. "macOS Golden Gate, 27.0.1, build 26A434". The name comes from a table in the spoon, as macOS doesn't store it anywhere readable; add new releases there.
 5. Speak system uptime.
-6. Speak battery percentage, state, and time remaining.
+6. Speak battery percentage, state, and time remaining, followed by the battery of any connected Bluetooth devices that report one, like AirPods.
 7. Speak your default output device, its volume, and whether it's muted.
 8. Speak your default input device, its volume, and whether it's muted.
 9. Speak the text that's currently on your clipboard/pasteboard (if any).

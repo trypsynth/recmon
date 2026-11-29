@@ -1,5 +1,6 @@
 const largeClipboardLength = 2048
 const topProcessCount = 5
+const earbudParts = ["left", "right", "case"]
 const secondsPerMinute = 60
 const minutesPerHour = 60
 const hoursPerDay = 24
@@ -132,19 +133,29 @@ async function uptime() {
 	speak(`Up for ${parts.length ? listFormat.format(parts) : "less than a minute"}.`)
 }
 
-function battery() {
+function macBatteryReport() {
 	const info = hs.power.batteryInfo()
-	if (info?.source === "ac" && !info.isCharging) {
-		speak(`${Math.floor(info.percentage)}%, Plugged in, not charging.`)
-	} else if (info?.source === "ac") {
+	if (info?.source === "ac" && !info.isCharging) return `${Math.floor(info.percentage)}%, Plugged in, not charging.`
+	if (info?.source === "ac") {
 		const remaining = info.timeToFullCharge ? `${minutesToHours(info.timeToFullCharge)} until full.` : "Calculating time until full."
-		speak(`${Math.floor(info.percentage)}%, Charging. ${remaining}`)
-	} else if (info?.source === "battery") {
-		const remaining = info.timeRemaining ? `${minutesToHours(info.timeRemaining)} until empty.` : "Calculating time until empty."
-		speak(`${Math.floor(info.percentage)}%, Not charging. ${remaining}`)
-	} else {
-		speak("Unable to obtain battery information.")
+		return `${Math.floor(info.percentage)}%, Charging. ${remaining}`
 	}
+	if (info?.source === "battery") {
+		const remaining = info.timeRemaining ? `${minutesToHours(info.timeRemaining)} until empty.` : "Calculating time until empty."
+		return `${Math.floor(info.percentage)}%, Not charging. ${remaining}`
+	}
+	return "Unable to obtain battery information."
+}
+
+function bluetoothBatteryReport(device) {
+	const levels = device.batteryLevels
+	const parts = levels ? earbudParts.filter(part => levels[part] !== undefined).map(part => `${part} ${levels[part]}%`) : [`${device.batteryLevel}%`]
+	return `${device.name ?? "Unknown device"}: ${parts.join(", ")}.`
+}
+
+function battery() {
+	const devices = hs.bluetooth.connectedDevices().filter(device => device.batteryLevel !== null || device.batteryLevels)
+	speak([macBatteryReport(), ...devices.map(bluetoothBatteryReport)].join(" "))
 }
 
 function deviceReport(label, device, volume, muted) {
