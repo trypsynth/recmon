@@ -1,14 +1,24 @@
 const largeClipboardLength = 2048
+const topProcessCount = 5
+const macOSNames = { 11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe", 27: "Golden Gate" }
+const friendlyProcessNames = {
+	"com.apple.WebKit.WebContent": "Web page content",
+	"com.apple.WebKit.GPU": "Web graphics",
+	"com.apple.WebKit.Networking": "Web networking"
+}
 const actions = [
 	["cpuUsage", "1", cpuUsage, "Speak CPU usage"],
 	["ramUsage", "2", ramUsage, "Speak RAM usage"],
 	["diskUsage", "3", diskUsage, "Speak disk usage"],
-	["osVersion", "4", osVersion, "Speak OS version"],
+	["osVersion", "4", osVersion, "Speak macOS version"],
 	["uptime", "5", uptime, "Speak uptime"],
 	["battery", "6", battery, "Speak battery status"],
-	["audioDevices", "7", audioDevices, "Speak audio devices"],
-	["pasteboard", "8", pasteboard, "Speak clipboard"]
+	["outputDevice", "7", outputDevice, "Speak output device"],
+	["inputDevice", "8", inputDevice, "Speak input device"],
+	["pasteboard", "9", pasteboard, "Speak clipboard"],
+	["topProcesses", "0", topProcesses, "Speak top processes"]
 ]
+let topProcessesRunning = false
 
 module.exports = {
 	bindings: Object.fromEntries(actions.map(([name, , pressed, message]) => [name, { pressed, message }])),
@@ -84,8 +94,14 @@ function diskUsage() {
 	speak(descriptions.join(""))
 }
 
+// macOS 27 doesn't store its marketing name anywhere readable, so it comes from macOSNames. Add new releases there.
 function osVersion() {
-	speak(hs.appinfo.osVersion)
+	const info = hs.plist.fromFile("/System/Library/CoreServices/SystemVersion.plist") ?? {}
+	const version = info.ProductVersion ?? ""
+	const name = macOSNames[parseInt(version)]
+	let res = `macOS${name ? ` ${name}` : ""}, ${version}${info.ProductVersionExtra ? ` ${info.ProductVersionExtra}` : ""}`
+	if (info.ProductBuildVersion) res += `, build ${info.ProductBuildVersion}`
+	speak(`${res}.`)
 }
 
 async function uptime() {
@@ -108,14 +124,47 @@ function battery() {
 	}
 }
 
-function audioDevices() {
-	const input = hs.audiodevice.defaultInputDevice()
-	const output = hs.audiodevice.defaultOutputDevice()
-	let res = `Input: ${input.name}`
-	if (input.volume !== null) res += ` (volume ${Math.floor(input.volume * 100)}%)`
-	if (input.inputMuted) res += " Muted"
-	res += `. Output: ${output.name} (${Math.floor(output.volume * 100)}%).`
-	speak(res)
+function deviceReport(label, device, muted) {
+	if (!device) return `No ${label.toLowerCase()} device.`
+	let res = `${label}: ${device.name}`
+	if (device.volume !== null) res += `, volume ${Math.round(device.volume * 100)}%`
+	if (muted) res += ", muted"
+	return `${res}.`
+}
+
+function outputDevice() {
+	const device = hs.audiodevice.defaultOutputDevice()
+	speak(deviceReport("Output", device, device?.muted))
+}
+
+function inputDevice() {
+	const device = hs.audiodevice.defaultInputDevice()
+	speak(deviceReport("Input", device, device?.inputMuted))
+}
+
+async function processName(pid) {
+	const appName = hs.application.fromPID(pid)?.name
+	if (appName) return appName
+	const { stdout } = await hs.task.runAsync("/bin/ps", ["-o", "comm=", "-p", String(pid)])
+	const command = stdout.trim().split("/").at(-1)
+	return friendlyProcessNames[command] ?? command
+}
+
+// top takes a fresh one-second sample like Activity Monitor does, where ps alone reports a smoothed average over the last minute or so. Its first sample has no CPU figures yet, so use the second.
+async function topProcesses() {
+	if (topProcessesRunning) return
+	topProcessesRunning = true
+	try {
+		const { stdout } = await hs.task.runAsync("/usr/bin/top", ["-l", "2", "-s", "1", "-o", "cpu", "-n", String(topProcessCount + 2), "-stats", "pid,cpu,command"])
+		const secondSample = stdout.split(/^PID.*$/m)[2] ?? ""
+		const rows = secondSample.trim().split("\n").map(line => line.trim().split(/\s+/)).filter(([pid, , command]) => pid && command !== "top")
+		const parts = await Promise.all(rows.slice(0, topProcessCount).map(async ([pid, cpu]) => `${await processName(Number(pid))} ${Math.round(Number(cpu))}%`))
+		speak(parts.length ? `Top processes: ${parts.join(", ")}.` : "No processes found.")
+	} catch {
+		speak("Couldn't read processes.")
+	} finally {
+		topProcessesRunning = false
+	}
 }
 
 function pasteboard() {
