@@ -124,22 +124,22 @@ function battery() {
 	}
 }
 
-function deviceReport(label, device, muted) {
+function deviceReport(label, device, volume, muted) {
 	if (!device) return `No ${label.toLowerCase()} device.`
 	let res = `${label}: ${device.name}`
-	if (device.volume !== null) res += `, volume ${Math.round(device.volume * 100)}%`
+	if (volume !== null && volume !== undefined) res += `, volume ${Math.round(volume * 100)}%`
 	if (muted) res += ", muted"
 	return `${res}.`
 }
 
 function outputDevice() {
 	const device = hs.audiodevice.defaultOutputDevice()
-	speak(deviceReport("Output", device, device?.muted))
+	speak(deviceReport("Output", device, device?.volume, device?.muted))
 }
 
 function inputDevice() {
 	const device = hs.audiodevice.defaultInputDevice()
-	speak(deviceReport("Input", device, device?.inputMuted))
+	speak(deviceReport("Input", device, device?.inputVolume, device?.inputMuted))
 }
 
 async function processName(pid) {
