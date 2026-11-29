@@ -1,5 +1,8 @@
 const largeClipboardLength = 2048
 const topProcessCount = 5
+const secondsPerMinute = 60
+const minutesPerHour = 60
+const hoursPerDay = 24
 const macOSNames = { 11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe", 27: "Golden Gate" }
 const friendlyProcessNames = {
 	"com.apple.WebKit.WebContent": "Web page content",
@@ -104,9 +107,19 @@ function osVersion() {
 	speak(`${res}.`)
 }
 
+function plural(count, unit) {
+	return `${count} ${unit}${count === 1 ? "" : "s"}`
+}
+
 async function uptime() {
-	const { stdout } = await hs.task.runAsync("/bin/sh", [`${__dirname}/uptime.sh`])
-	speak(stdout.trim())
+	const { stdout } = await hs.task.runAsync("/usr/sbin/sysctl", ["-n", "kern.boottime"])
+	const bootSeconds = Number(stdout.match(/sec = (\d+)/)[1])
+	const totalMinutes = Math.floor((Date.now() / 1000 - bootSeconds) / secondsPerMinute)
+	const days = Math.floor(totalMinutes / (minutesPerHour * hoursPerDay))
+	const hours = Math.floor(totalMinutes / minutesPerHour) % hoursPerDay
+	const minutes = totalMinutes % minutesPerHour
+	const parts = [[days, "day"], [hours, "hour"], [minutes, "minute"]].filter(([count]) => count > 0).map(([count, unit]) => plural(count, unit))
+	speak(parts.length ? parts.join(", ") : "less than a minute")
 }
 
 function battery() {
