@@ -1,0 +1,6 @@
+{
+	"name": "recmon",
+	"author": "Quin Gillespie <trypsynth@gmail.com>",
+	"version": "2.0.0",
+	"description": "Speaks CPU, RAM, disk, OS, uptime, battery, audio, and clipboard information with global hotkeys."
+}
