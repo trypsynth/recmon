@@ -145,9 +145,13 @@ function inputDevice() {
 async function processName(pid) {
 	const appName = hs.application.fromPID(pid)?.name
 	if (appName) return appName
-	const { stdout } = await hs.task.runAsync("/bin/ps", ["-o", "comm=", "-p", String(pid)])
-	const command = stdout.trim().split("/").at(-1)
-	return friendlyProcessNames[command] ?? command
+	try {
+		const { stdout } = await hs.task.runAsync("/bin/ps", ["-o", "comm=", "-p", String(pid)])
+		const command = stdout.trim().split("/").at(-1)
+		return friendlyProcessNames[command] ?? command
+	} catch {
+		return null
+	}
 }
 
 // top takes a fresh one-second sample like Activity Monitor does, where ps alone reports a smoothed average over the last minute or so. Its first sample has no CPU figures yet, so use the second.
@@ -155,12 +159,17 @@ async function topProcesses() {
 	if (topProcessesRunning) return
 	topProcessesRunning = true
 	try {
-		const { stdout } = await hs.task.runAsync("/usr/bin/top", ["-l", "2", "-s", "1", "-o", "cpu", "-n", String(topProcessCount + 2), "-stats", "pid,cpu,command"])
+		const { stdout } = await hs.task.runAsync("/usr/bin/top", ["-l", "2", "-s", "1", "-o", "cpu", "-n", String(topProcessCount * 2), "-stats", "pid,cpu,command"])
 		const secondSample = stdout.split(/^PID.*$/m)[2] ?? ""
 		const rows = secondSample.trim().split("\n").map(line => line.trim().split(/\s+/)).filter(([pid, , command]) => pid && command !== "top")
-		const parts = await Promise.all(rows.slice(0, topProcessCount).map(async ([pid, cpu]) => `${await processName(Number(pid))} ${Math.round(Number(cpu))}%`))
+		const named = await Promise.all(rows.map(async ([pid, cpu]) => {
+			const name = await processName(Number(pid))
+			return name && `${name} ${Math.round(Number(cpu))}%`
+		}))
+		const parts = named.filter(Boolean).slice(0, topProcessCount)
 		speak(parts.length ? `Top processes: ${parts.join(", ")}.` : "No processes found.")
-	} catch {
+	} catch (e) {
+		console.error(`[recmon] Couldn't read processes: ${e.message}`)
 		speak("Couldn't read processes.")
 	} finally {
 		topProcessesRunning = false
