@@ -1,6 +1,7 @@
 {
 	"name": "recmon",
 	"author": "Quin Gillespie <trypsynth@gmail.com>",
-	"version": "2.0.0",
+	"version": "2.1.0",
+	"minimumHSVersion": "1.0.0-beta.5",
 	"description": "Speaks CPU, RAM, disk, OS, uptime, battery, audio, and clipboard information with global hotkeys."
 }

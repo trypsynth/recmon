@@ -1,5 +1,6 @@
 const largeClipboardLength = 2048
 const topProcessCount = 5
+const cpuSampleSeconds = 0.25
 const earbudParts = ["left", "right", "case"]
 const secondsPerMinute = 60
 const minutesPerHour = 60
@@ -31,13 +32,14 @@ const recmon = module.exports = {
 	defaultHotkeys: Object.fromEntries(actions.map(([name, key]) => [name, [["ctrl", "shift"], key]]))
 }
 
+// hs.speech.announce() is silent for background apps like Hammerspoon, so VoiceOver users hear text through VoiceOver's AppleScript instead.
 function speak(text) {
-	if (hs.application.matchingName("VoiceOver")) {
+	if (hs.speech.isVoiceOverRunning) {
 		const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")
 		hs.osascript.applescript(`tell application "VoiceOver" to output "${escaped}"`)
 		return
 	}
-	hs.task.runAsync("/usr/bin/say", [text])
+	hs.speech.speak(text)
 }
 
 function round(num, places = recmon.decimalPlaces) {
@@ -65,30 +67,18 @@ function minutesToHours(totalMinutes) {
 	return hours > 0 ? `${hours} hours, ${minutes} minutes` : `${minutes} minutes`
 }
 
-// v2 has no live CPU usage API, so take a fresh one-second sample from top, like hs.host.cpuUsage() did.
 async function cpuUsage() {
-	const { stdout } = await hs.task.runAsync("/usr/bin/top", ["-l", "2", "-n", "0", "-s", "1"])
-	const lines = stdout.split("\n").filter(line => line.startsWith("CPU usage:"))
-	const [user, system, idle] = lines.at(-1).match(/[\d.]+/g).map(Number)
-	speak(`Average CPU load ${round(100 - idle)}%. User: ${round(user)}%. System: ${round(system)}%`)
+	const { active, user, system } = await hs.hostinfo.cpuUsage(cpuSampleSeconds)
+	speak(`Average CPU load ${round(active)}%. User: ${round(user)}%. System: ${round(system)}%`)
 }
 
-// Activity Monitor's figure uses private APIs, so count used memory as everything the system can't instantly reclaim. This tracks it to within about 1GB.
-async function ramUsage() {
-	const [vmStat, sysctl] = await Promise.all([
-		hs.task.runAsync("/usr/bin/vm_stat", []),
-		hs.task.runAsync("/usr/sbin/sysctl", ["-n", "hw.memsize", "vm.swapusage"])
-	])
-	const pageSize = Number(vmStat.stdout.match(/page size of (\d+) bytes/)[1])
-	const pages = name => Number(vmStat.stdout.match(new RegExp(`${name}:\\s+(\\d+)`))[1])
-	const [memSize, swapUsage] = sysctl.stdout.split("\n")
-	const total = Number(memSize)
-	const reclaimable = (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * pageSize
-	const used = total - reclaimable
-	let res = `Physical: ${bytesToHuman(used)} of ${bytesToHuman(total)} used (${percent(used, total)}%). `
-	const megabytes = name => Number(swapUsage.match(new RegExp(`${name} = ([\\d.]+)M`))?.[1] ?? 0) * 1024 * 1024
-	const swapUsed = megabytes("used")
-	res += swapUsed > 0 ? `Swap: ${bytesToHuman(swapUsed)} of ${bytesToHuman(megabytes("total"))} used.` : "Swap: 0 bytes used."
+// Activity Monitor's "Memory Used" is app memory plus wired plus compressed.
+function ramUsage() {
+	const memory = hs.hostinfo.memoryUsage()
+	const swap = hs.hostinfo.swapUsage()
+	const used = memory.appMemory + memory.wired + memory.compressed
+	let res = `Physical: ${bytesToHuman(used)} of ${bytesToHuman(memory.total)} used (${percent(used, memory.total)}%). `
+	res += swap.used > 0 ? `Swap: ${bytesToHuman(swap.used)} of ${bytesToHuman(swap.total)} used.` : "Swap: 0 bytes used."
 	speak(res)
 }
 
